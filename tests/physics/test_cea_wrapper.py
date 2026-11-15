@@ -297,6 +297,24 @@ class TestCEAComputations:
             raise AssertionError(f"Failed: {len(failed_keys)}\n"
                                  + "\n".join([f"- Key: {key}, Expected: {expected}, Got: {actual}"
                                               for key, expected, actual in failed_keys]))
+    def test_nfrz(self):
+        """Test that the CEA wrapper's nfrz option works correctly."""
+        fuels = [Propellent(name=fuel["chemical_name"],
+                            percent_mass=fuel["weight_percent"],
+                            temperature=fuel["temperature"])
+                            for fuel in self.cea_website.fuels]
+        oxidizers = [Propellent(name=oxidizer["chemical_name"],
+                                percent_mass=oxidizer["weight_percent"],
+                                temperature=oxidizer["temperature"])
+                                for oxidizer in self.cea_website.oxidizers]
+
+        propellents = PropellentMixture(oxidizers=oxidizers, fuels=fuels, o_f_ratio=self.o_f_ratio)
+        propellents.solve(p_c=self.p_c, pi_p=self.pi_p, n_frz=1)
+
+        # Check that the frozen solution is different from the equilibrium solution
+        assert not np.allclose(propellents.solution.cp_fr,
+                               propellents.solution.cp_eq)
+
     # def test_rp_1311_11(self):
     #     """Test the RP-1311-11 propellent mixture."""
     #     fuels = [Propellent(name="Li(cr)", percent_mass=1.0, temperature=298.15)]
@@ -644,6 +662,10 @@ class TestCEAOutput:
                                    mixture.solution.gaseous_molecular_weight)
         np.testing.assert_allclose(mixture.solution.cp,
                                    mixture.solution.specific_heat_capacity_constant_pressure)
+        np.testing.assert_allclose(mixture.solution.cp_fr,
+                                   mixture.solution.specific_heat_capacity_constant_pressure_frozen)
+        np.testing.assert_allclose(mixture.solution.cp_eq,
+                                   mixture.solution.specific_heat_capacity_constant_pressure_equilibrium)
         np.testing.assert_allclose(mixture.solution.cv,
                                    mixture.solution.specific_heat_capacity_constant_volume)
         np.testing.assert_allclose(mixture.solution.gamma_s,

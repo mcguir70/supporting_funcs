@@ -15,8 +15,8 @@ from pint import Unit, UnitRegistry
 from pint.facets.plain import PlainUnit
 from scipy import constants as csp
 
-UREG = UnitRegistry()
-Q_ = UREG.Quantity #type: ignore
+ureg = UnitRegistry()
+Q_ = ureg.Quantity #type: ignore
 
 class OutputFormatting:
     """Class to manage output formatting and unit conversions for physics calculations."""
@@ -34,9 +34,9 @@ class OutputFormatting:
             elif isinstance(mass_unit, float):
                 match mass_unit:
                     case csp.pound:
-                        self.mass_unit = UREG.pound
+                        self.mass_unit = ureg.pound
                     case csp.gram:
-                        self.mass_unit = UREG.gram
+                        self.mass_unit = ureg.gram
                     case _:
                         raise ValueError("massUnit float value must be either pound or gram.")
             else:
@@ -48,13 +48,13 @@ class OutputFormatting:
             elif isinstance(pressure_unit, float):
                 match pressure_unit:
                     case csp.psi:
-                        self.pressure_unit = UREG.psi
+                        self.pressure_unit = ureg.psi
                     case csp.atm:
-                        self.pressure_unit = UREG.atm
+                        self.pressure_unit = ureg.atm
                     case csp.bar:
-                        self.pressure_unit = UREG.bar
+                        self.pressure_unit = ureg.bar
                     case csp.torr:
-                        self.pressure_unit = UREG.torr
+                        self.pressure_unit = ureg.torr
                     case _:
                         raise ValueError(
                         "pressureUnit float value must be either psi, atm, bar, or torr.")
@@ -81,19 +81,19 @@ class OutputFormatting:
         """Set the output unit system. If True, use SI units; if False, use specified units."""
         self._output_SI = value #pylint: disable=C0103
         if value:
-            self.pressure_unit = UREG.Pa
-            self.temperature_unit = UREG.K
-            self.length_unit = UREG.m
-            self.mass_unit = UREG.kilogram
-            self.force_unit = UREG.newton
-            self.time_unit = UREG.second
+            self.pressure_unit = ureg.Pa
+            self.temperature_unit = ureg.K
+            self.length_unit = ureg.m
+            self.mass_unit = ureg.kilogram
+            self.force_unit = ureg.newton
+            self.time_unit = ureg.second
         else:
-            self.pressure_unit = UREG.psi
-            self.temperature_unit = UREG.degR
-            self.length_unit = UREG.inch
-            self.mass_unit = UREG.pound
-            self.force_unit = UREG.pound_force
-            self.time_unit = UREG.second
+            self.pressure_unit = ureg.psi
+            self.temperature_unit = ureg.degR
+            self.length_unit = ureg.inch
+            self.mass_unit = ureg.pound
+            self.force_unit = ureg.pound_force
+            self.time_unit = ureg.second
 
         self.vol_flow_unit = self.length_unit ** 3 / self.time_unit
     @property
@@ -102,7 +102,7 @@ class OutputFormatting:
         return self._pressure_unit
     @pressure_unit.setter
     def pressure_unit(self, value: Unit):
-        self._pressure_unit_dbl = Q_(1, value).to(UREG.Pa).magnitude
+        self._pressure_unit_dbl = Q_(1, value).to(ureg.Pa).magnitude
         self._pressure_unit_str = str(value)
         self._pressure_unit = value
     @property
@@ -111,7 +111,7 @@ class OutputFormatting:
         return self._temperature_unit
     @temperature_unit.setter
     def temperature_unit(self, value: Unit):
-        self._temperature_unit_dbl = Q_(1, value).to(UREG.K).magnitude
+        self._temperature_unit_dbl = Q_(1, value).to(ureg.K).magnitude
         self._temperature_unit_str = str(value)
         self._temperature_unit = value
     @property
@@ -120,7 +120,7 @@ class OutputFormatting:
         return self._length_unit
     @length_unit.setter
     def length_unit(self, value: Unit):
-        self._length_unit_dbl = Q_(1, value).to(UREG.m).magnitude
+        self._length_unit_dbl = Q_(1, value).to(ureg.m).magnitude
         self._length_unit_str = str(value)
         self._length_unit = value
     @property
@@ -129,7 +129,7 @@ class OutputFormatting:
         return self._mass_unit
     @mass_unit.setter
     def mass_unit(self, value: Unit):
-        self._mass_unit_dbl = Q_(1, value).to(UREG.kilogram).magnitude
+        self._mass_unit_dbl = Q_(1, value).to(ureg.kilogram).magnitude
         self._mass_unit_str = str(value)
         self._mass_unit = value
     @property
@@ -138,7 +138,7 @@ class OutputFormatting:
         return self._force_unit
     @force_unit.setter
     def force_unit(self, value: Unit):
-        self._force_unit_dbl = Q_(1, value).to(UREG.newton).magnitude
+        self._force_unit_dbl = Q_(1, value).to(ureg.newton).magnitude
         self._force_unit_str = str(value)
         self._force_unit = value
     @property
@@ -147,7 +147,7 @@ class OutputFormatting:
         return self._time_unit
     @time_unit.setter
     def time_unit(self, value: Unit):
-        self._time_unit_dbl = Q_(1, value).to(UREG.second).magnitude
+        self._time_unit_dbl = Q_(1, value).to(ureg.second).magnitude
         self._time_unit_str = str(value)
         self._time_unit = value
 
@@ -189,7 +189,7 @@ class OutputFormatting:
             self._vol_flow_unit_dbl = self.length_unit_dbl ** 3 / self.time_unit_dbl
             self._vol_flow_unit_str = f"{self.length_unit_dbl}^3 / {self.time_unit_dbl}"
         else:
-            self._vol_flow_unit_dbl = Q_(1, value).to(UREG.meter ** 3 / UREG.second).magnitude
+            self._vol_flow_unit_dbl = Q_(1, value).to(ureg.meter ** 3 / ureg.second).magnitude
             self._vol_flow_unit_str = str(value)
             self._vol_flow_unit = value
 

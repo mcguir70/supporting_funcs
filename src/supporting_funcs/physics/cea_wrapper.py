@@ -17,7 +17,6 @@ Functions
 output_solution:
     Format the CEA solution into a human-readable string (Match the original/website CEA output).
 """
-# TODO: Add Frozen ability
 from collections.abc import Sequence
 from typing import overload
 from warnings import warn
@@ -110,7 +109,6 @@ class Propellent:
         if percent_mass < 0:
             raise ValueError("percent_mass must be non-negative")
         self._percent_mass = percent_mass
-
 
 class PropellentMixture:
     """A mixture of propellents that can be used to run CEA calculations."""
@@ -385,7 +383,8 @@ class PropellentMixture:
               is_choked: bool = True,
               subar: FloatOrArray | None = None,
               supar: FloatOrArray | None = None,
-              h_chamb_kj_kg: float | None = None
+              h_chamb_kj_kg: float | None = None,
+              n_frz: int | None = None,
               ) -> CEAOutput:
         """Solve the CEA problem for the given propellent mixture.
 
@@ -407,6 +406,9 @@ class PropellentMixture:
             If provided along with ae_at, the solution will be computed for all expansion ratios.
         h_chamb_kj_kg: [kJ/kg], optional
             Chamber enthalpy. If None, the chamber enthalpy will be computed.
+        n_frz: [int], optional
+            Location of the frozen point in the nozzle.
+            If None, the equilibrium value at each point will be computed.
         """
         solver = self.cea_solver
         solution = cea.RocketSolution(solver)
@@ -431,6 +433,9 @@ class PropellentMixture:
 
         if h_chamb_kj_kg is None:
             h_chamb_kj_kg = self.cea_h_chamb
+
+        if n_frz is not None:
+            kwargs["n_frz"] = n_frz
 
         solver.solve(soln=solution,
                      weights=self.cea_weights,
@@ -628,12 +633,24 @@ class CEAOutput:
     MW_gas = gaseous_molecular_weight # alias
 
     @property
+    def specific_heat_capacity_constant_pressure_frozen(self) -> FloatArray:
+        """Get the constant pressure specific heat for the solution [J/kg/K]."""
+        return self.raw_solution.cp_fr * csp.kilo
+    cp_fr = specific_heat_capacity_constant_pressure_frozen # alias
+
+    @property
+    def specific_heat_capacity_constant_pressure_equilibrium(self) -> FloatArray:
+        """Get the constant pressure specific heat for the solution [J/kg/K]."""
+        return self.raw_solution.cp_eq * csp.kilo
+    cp_eq = specific_heat_capacity_constant_pressure_equilibrium # alias
+
+    @property
     def specific_heat_capacity_constant_pressure(self) -> FloatArray:
         """Get the constant pressure specific heat for the solution [J/kg/K]."""
         if self.is_frozen:
-            return self.raw_solution.cp_fr * csp.kilo
+            return self.cp_fr
         else:
-            return self.raw_solution.cp_eq * csp.kilo
+            return self.cp_eq
     cp = specific_heat_capacity_constant_pressure # alias
 
     @property

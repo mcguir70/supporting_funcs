@@ -1,6 +1,13 @@
 # Changelog
 Note for the 0.X.X branch, semantic versioning is not followed.
 
+## 0.1.4
+Connor McGuire
+### 2026-11-15
+Breaking Change: In physics.units, UREG has been updated to ureg. This is to avoid confusion due to the fact that ureg is an instance of a class.
+Added to cea_wrapper.py the ability to get cp_fr or cp_eq, along with the ability to select n_frz.
+Added a cea_propellants.py file to the physics module. This file contains a set of common propellant combinations for convenience in CEA calculations.
+
 ## 0.1.3
 Connor McGuire
 ### 2026-10-27
