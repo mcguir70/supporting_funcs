@@ -1,6 +1,26 @@
 # Changelog
 Note for the 0.X.X branch, semantic versioning is not followed.
 
+## 0.1.5
+Connor McGuire
+### Bartz rework (breaking)
+1. Heat flux now uses an enthalpy driving potential 
+    - (Bartz 1965, NASA NTRS 19650013685, Eq. 66, p. 40), q = (hg / cp_0) * (H_w(T_r) - H_w(T_w)). H_aw = H_e + Pr_0^(1/3) (H_0 - H_e); T_aw solves H_w(T_aw) = H_aw; T_r = eta_c*^2 T_aw (NASA SP-8087 Table X item 3, p. 60). Reduces exactly to SP-8087 Table X item 1, q = hg (T_r - T_w), for a calorically perfect gas.
+2. Wall enthalpy model selected with wall='catalytic' (equilibrium gas-phase enthalpy at T_w, p_e; default) or wall='non_catalytic' (frozen edge composition at T_w). The previous form, hg (T_aw - T_w) with cp_eq / Pr_eq, overpredicted hg up to 4.3x (rp_1131_11 case); frozen cp with a delta-T potential omits recombination heat.
+3. Transport properties are always frozen (cp_fr, Pr_fr). T_0/T, A/A*, H_e and p_e come from the CEA station, not from gamma_s and Mach.
+create_bartz_param_class now takes the PropellentMixture and a station_idx (was CEAOutput, mach, area_rat).
+4. Added eta_c_star (scales the recovery temperature by eta^2 per SP-8087 Table X item 3, p. 60; hg uses the theoretical c*), temp_wall_min, temp_table_max, n_table.
+5. BartzParamClass is keyword-only, per station, and requires temp_stag_ratio and the wall-enthalpy table. New methods: hg, alpha, enthalpy_wall, heat_flux, temp_adiabatic_wall, wall_temp_range. Removed heat_flux_with_temp_variables, bartz_with_temp_variables(_imp) methods and Tr_scalar.
+6. calc_hg_bartz(_imp) and bartz_gen_temp_variables(_imp) take temp_stag_ratio instead of gamma and mach. bartz_gen_temp_variables(_imp) no longer return a recovery scalar. Removed module-level bartz_with_temp_variables.
+The wall-enthalpy builders check themselves against the CEA rocket solution and raise if the CEA call pattern or units are wrong.
+
+BartzBoundaryCondition: infinite_temperature is now the recovery temperature T_r; compute_heat_flux no longer takes gas_temperature; added wall, eta_c_star, temp_wall_min.  
+T_aw is root-solved on the wall-enthalpy table, so q(T_r) = 0 exactly; BartzParamClass raises at construction if H_aw is outside the table.  
+
+Source citations with page and equation numbers in the bartz.py docstrings (Bartz 1957; Bartz 1965; NASA SP-8087; NASA TN D-350).  
+create_bartz_param_class accepts a 1-D sequence/array of station indices and returns a BartzStations container (station-wise hg, alpha, enthalpy_wall, heat_flux; per-station temp_recovery etc. as arrays).  
+Added tests/physics/test_bartz.py.  
+
 ## 0.1.4
 Connor McGuire
 ### 2026-11-15

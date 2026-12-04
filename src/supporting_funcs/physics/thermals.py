@@ -38,6 +38,7 @@ from scipy.optimize import root_scalar
 from supporting_funcs.coding.type_hints import OneDFloatArray
 from supporting_funcs.math.geometry import circle_circumference, sphere_area
 from supporting_funcs.physics.bartz import (
+    WallCatalysis,
     create_bartz_param_class,
 )
 from supporting_funcs.physics.cea_wrapper import PropellentMixture
@@ -167,28 +168,49 @@ class RadiationBoundaryCondition(BoundaryCondition):
 
 
 class BartzBoundaryCondition(BoundaryCondition):
-    """Boundary condition using the Bartz correlation for heat transfer (rocket nozzles)."""
+    """Boundary condition using the Bartz correlation for heat transfer (rocket nozzles).
+
+    Uses the enthalpy driving potential of supporting_funcs.physics.bartz.
+
+    References
+    ----------
+    Bartz (1957), Jet Propulsion vol. 27, pp. 49-51: heat transfer coefficient.
+    Bartz (1965), NASA NTRS 19650013685, Eq. 66, p. 40: enthalpy driving potential.
+    NASA SP-8087, Table X, p. 60: heat flux, recovery temperature and c* efficiency.
+    See supporting_funcs.physics.bartz for the full reference list.
+    """
 
     def __init__(self, cea_obj: PropellentMixture,
                  d_throat: float,
                  r_throat_curve: float,
                  heat_transfer_scalar: float = 1.0,
                  thermal_idx: int = 1,  # Throat default
+                 *,
+                 wall: WallCatalysis = 'catalytic',
+                 eta_c_star: float = 1.0,
+                 temp_wall_min: float = 200.0,
                  ) -> None:
         """Initialize a BartzBoundaryCondition instance.
 
         Parameters
         ----------
         cea_obj: PropellentMixture
-            An instance of the PropellentMixture class containing CEA results.
+            A solved PropellentMixture.
         d_throat: [m]
             The throat diameter of the nozzle.
         r_throat_curve: [m]
-            The radius of curvature at the throat of the nozzle.
-        heat_transfer_scalar: float, optional
-            A scalar to adjust the heat transfer coefficient (default is 1.0).
-        thermal_idx: int, default 1
-            The index in the CEA results corresponding to the location of interest.
+            The radius of curvature of the nozzle contour at the throat.
+        heat_transfer_scalar: [1], default 1.0
+            Multiplier on the heat flux.
+        thermal_idx: [-], default 1
+            Index of the CEA station at the location of interest (1 is the throat).
+        wall: {'catalytic', 'non_catalytic'}, default 'catalytic'
+            Wall enthalpy model (see supporting_funcs.physics.bartz).
+        eta_c_star: [1], default 1.0
+            c* efficiency, c*_act / c*_th. Scales the recovery temperature by eta_c_star**2
+            (SP-8087 Table X item 3, p. 60).
+        temp_wall_min: [K], default 200.0
+            Lowest wall-enthalpy table temperature. Below it H_w is extrapolated linearly.
         """
         super().__init__()
         self.cea_obj = cea_obj
@@ -196,45 +218,40 @@ class BartzBoundaryCondition(BoundaryCondition):
         self.r_throat_curve = r_throat_curve
         self.heat_transfer_scalar = heat_transfer_scalar
         self._thermal_idx = thermal_idx
-        self.bartz_param_obj = create_bartz_param_class(cea_result=cea_obj.solution,
-                                                    d_throat=d_throat,
-                                                    r_throat_curve=r_throat_curve,
-                                                    mach=cea_obj.solution.mach[thermal_idx],
-                                                    area_rat=cea_obj.solution.ae_at[thermal_idx]
-                                                    )
+        self.bartz_param_obj = create_bartz_param_class(propellant=cea_obj,
+                                                        d_throat=d_throat,
+                                                        r_throat_curve=r_throat_curve,
+                                                        station_idx=thermal_idx,
+                                                        wall=wall,
+                                                        eta_c_star=eta_c_star,
+                                                        temp_wall_min=temp_wall_min)
 
     @property
     @override
     def infinite_temperature(self) -> float:
-        """Return the temperature at which the heat flux would be zero."""
-        return float(self.cea_obj.solution.temperature[self._thermal_idx]
-                     * self.bartz_param_obj.Tr_scalar)
+        """Return the recovery temperature T_r [K], where the heat flux is zero.
+
+        T_r = (c*_act / c*_th)^2 * T_aw (SP-8087 Table X item 3, p. 60).
+        """
+        return self.bartz_param_obj.temp_recovery
 
     @override
-    def compute_heat_flux(self,
-                          wall_temperature: float,
-                          *,
-                          gas_temperature: float | None = None) -> float:
+    def compute_heat_flux(self, wall_temperature: float) -> float:
         """Compute the heat flux out of the wall using the Bartz correlation.
 
         Parameters
         ----------
         wall_temperature: [K]
             The temperature of the wall.
-        gas_temperature: [K], optional pulls from CEA if not provided
-            The static temperature of the gas at that station.
 
         Returns
         -------
         heat_flux: [W/m^2]
             The heat flux out of the wall.
         """
-        if gas_temperature is None:
-            gas_temperature = float(self.cea_obj.solution.temperature[self._thermal_idx])
         # Negative sign because heat flux is defined as positive out of the wall
-        return -(self.bartz_param_obj.heat_flux_with_temp_variables(temp_wall=wall_temperature,
-                                                                  temp_gas=gas_temperature)
-                                                                  * self.heat_transfer_scalar)
+        return -(self.bartz_param_obj.heat_flux(float(wall_temperature))
+                 * self.heat_transfer_scalar)
 
 class ThermalElement(ABC):
     """Element of a 1-D conduction stack (single layer or nested model)."""
